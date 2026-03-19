@@ -1,0 +1,1511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FieldAssist — MBR / QBR Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+<style>
+  :root {
+    --navy: #082255;
+    --navy-mid: #0c2d6b;
+    --blue: #1797ce;
+    --deep-blue: #04567f;
+    --orange: #ffa53b;
+    --white: #ffffff;
+    --off-white: #f5f7fa;
+    --light-blue: #e8f4fd;
+    --border: #dde3ec;
+    --text: #1a1a2e;
+    --text-mid: #4a5568;
+    --text-light: #8a95a3;
+    --green: #4ba428;
+    --red: #d63031;
+    --shadow: 0 2px 12px rgba(8,34,85,0.08);
+    --shadow-lg: 0 8px 32px rgba(8,34,85,0.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Poppins', sans-serif; background: var(--off-white); color: var(--text); min-height: 100vh; }
+
+  /* HEADER */
+  .header {
+    background: var(--navy);
+    padding: 0 40px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header-logo {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .fa-logo-text {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--white);
+  }
+  .fa-logo-text span { color: var(--blue); }
+  .header-divider {
+    width: 1px;
+    height: 24px;
+    background: rgba(255,255,255,0.2);
+  }
+  .header-tool {
+    font-size: 13px;
+    font-weight: 400;
+    color: rgba(255,255,255,0.65);
+    letter-spacing: 0.02em;
+  }
+  .header-tagline {
+    font-size: 11px;
+    color: var(--orange);
+    font-weight: 500;
+    letter-spacing: 0.06em;
+  }
+
+  /* LAYOUT */
+  .app-body {
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    min-height: calc(100vh - 60px);
+  }
+
+  /* LEFT PANEL */
+  .left-panel {
+    background: white;
+    border-right: 1px solid var(--border);
+    padding: 28px 24px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .panel-block { display: flex; flex-direction: column; gap: 10px; }
+  .panel-block-title {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--navy);
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--navy);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .panel-block-title .step-badge {
+    width: 20px;
+    height: 20px;
+    background: var(--navy);
+    color: white;
+    border-radius: 50%;
+    font-size: 10px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-mid);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .field input, .field select, .field textarea {
+    padding: 9px 11px;
+    border: 1.5px solid var(--border);
+    border-radius: 6px;
+    font-family: 'Poppins', sans-serif;
+    font-size: 12px;
+    color: var(--text);
+    background: var(--off-white);
+    outline: none;
+    transition: all 0.15s;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    border-color: var(--blue);
+    background: white;
+    box-shadow: 0 0 0 3px rgba(23,151,206,0.1);
+  }
+  .field textarea { resize: vertical; min-height: 65px; line-height: 1.5; }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* UPLOAD ZONES */
+  .upload-zone {
+    border: 1.5px dashed var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    cursor: pointer;
+    transition: all 0.15s;
+    background: var(--off-white);
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .upload-zone:hover { border-color: var(--blue); background: var(--light-blue); }
+  .upload-zone.uploaded { border-color: var(--green); border-style: solid; background: #f0faf0; }
+  .upload-zone.drag { border-color: var(--blue); background: var(--light-blue); }
+  .upload-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .upload-icon { font-size: 22px; flex-shrink: 0; }
+  .upload-info { flex: 1; min-width: 0; }
+  .upload-label { font-size: 12px; font-weight: 600; color: var(--text); }
+  .upload-sub { font-size: 10px; color: var(--text-light); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .upload-sub.done { color: var(--green); font-weight: 500; }
+
+  /* GENERATE BUTTON */
+  .generate-btn {
+    background: var(--navy);
+    color: white;
+    border: none;
+    padding: 13px 20px;
+    border-radius: 8px;
+    font-family: 'Poppins', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    letter-spacing: 0.02em;
+  }
+  .generate-btn:hover:not(:disabled) {
+    background: var(--navy-mid);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow);
+  }
+  .generate-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .generate-btn .spinner {
+    width: 14px; height: 14px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: none;
+  }
+  .generate-btn.loading .spinner { display: block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .note-box {
+    background: var(--light-blue);
+    border-left: 3px solid var(--blue);
+    border-radius: 4px;
+    padding: 8px 10px;
+    font-size: 11px;
+    color: var(--deep-blue);
+    line-height: 1.5;
+  }
+
+  /* RIGHT PANEL */
+  .right-panel { padding: 36px 40px; overflow-y: auto; }
+
+  /* EMPTY STATE */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 70vh;
+    text-align: center;
+    gap: 16px;
+  }
+  .empty-logo {
+    width: 80px;
+    height: 80px;
+    background: var(--navy);
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 36px;
+    margin-bottom: 8px;
+  }
+  .empty-title { font-size: 22px; font-weight: 700; color: var(--navy); }
+  .empty-sub { font-size: 13px; color: var(--text-mid); max-width: 400px; line-height: 1.7; }
+  .how-it-works {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-top: 12px;
+    width: 100%;
+    max-width: 600px;
+  }
+  .how-step {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 12px;
+    font-size: 11px;
+    color: var(--text-mid);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    text-align: center;
+  }
+  .how-step .hs-num {
+    width: 24px; height: 24px;
+    background: var(--navy);
+    color: white;
+    border-radius: 50%;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* LOADING */
+  .loading-state {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 70vh;
+    gap: 24px;
+  }
+  .loading-logo {
+    width: 56px; height: 56px;
+    background: var(--navy);
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+  .loading-title { font-size: 18px; font-weight: 600; color: var(--navy); }
+  .loading-steps-list { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 380px; }
+  .ls-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: white;
+    border: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--text-mid);
+    transition: all 0.3s;
+  }
+  .ls-item.active { border-color: var(--blue); background: var(--light-blue); color: var(--navy); font-weight: 500; }
+  .ls-item.done { border-color: var(--green); background: #f0faf0; color: var(--green); }
+  .ls-item .ls-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); flex-shrink: 0; transition: all 0.3s; }
+  .ls-item.active .ls-dot { background: var(--blue); }
+  .ls-item.done .ls-dot { background: var(--green); }
+
+  /* OUTPUT */
+  .output-state { display: none; }
+
+  /* OUTPUT COVER */
+  .deck-cover {
+    background: var(--navy);
+    border-radius: 12px;
+    padding: 40px 48px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 24px;
+    position: relative;
+    overflow: hidden;
+    min-height: 180px;
+  }
+  .deck-cover::before {
+    content: '';
+    position: absolute;
+    right: -60px;
+    top: -60px;
+    width: 350px;
+    height: 350px;
+    border-radius: 50%;
+    border: 60px solid rgba(23,151,206,0.15);
+    pointer-events: none;
+  }
+  .deck-cover::after {
+    content: '';
+    position: absolute;
+    right: 40px;
+    bottom: -80px;
+    width: 250px;
+    height: 250px;
+    border-radius: 50%;
+    border: 40px solid rgba(23,151,206,0.1);
+    pointer-events: none;
+  }
+  .deck-cover-left { position: relative; z-index: 1; }
+  .deck-type-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--orange);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .deck-client {
+    font-size: 30px;
+    font-weight: 700;
+    color: white;
+    line-height: 1.2;
+  }
+  .deck-period {
+    font-size: 14px;
+    color: rgba(255,255,255,0.6);
+    margin-top: 6px;
+  }
+  .deck-cover-right {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 12px;
+  }
+  .deck-actions { display: flex; gap: 10px; align-items: center; }
+  .btn-copy-all {
+    background: var(--orange);
+    color: var(--navy);
+    border: none;
+    padding: 9px 18px;
+    border-radius: 6px;
+    font-family: 'Poppins', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.02em;
+  }
+  .btn-copy-all:hover { background: #ffb85c; transform: translateY(-1px); }
+  .btn-regenerate {
+    background: rgba(255,255,255,0.1);
+    color: white;
+    border: 1px solid rgba(255,255,255,0.2);
+    padding: 9px 16px;
+    border-radius: 6px;
+    font-family: 'Poppins', sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-regenerate:hover { background: rgba(255,255,255,0.15); }
+  .fa-tagline-small {
+    font-size: 11px;
+    color: rgba(255,255,255,0.4);
+  }
+  .fa-tagline-small span { color: var(--orange); }
+
+  /* SLIDE COUNT BAR */
+  .slide-count-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    padding: 12px 16px;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 12px;
+    color: var(--text-mid);
+  }
+  .slide-count-bar strong { color: var(--navy); }
+  .slide-count-bar .scb-divider { width: 1px; height: 16px; background: var(--border); }
+
+  /* SECTION BLOCKS */
+  .section-block { margin-bottom: 16px; }
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 18px;
+    background: var(--navy);
+    border-radius: 8px 8px 0 0;
+    cursor: pointer;
+    user-select: none;
+  }
+  .section-header:hover { background: var(--navy-mid); }
+  .section-letter {
+    width: 28px; height: 28px;
+    background: var(--orange);
+    color: var(--navy);
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .section-name { font-size: 13px; font-weight: 600; color: white; flex: 1; }
+  .section-slide-count { font-size: 11px; color: rgba(255,255,255,0.5); }
+  .section-chevron { font-size: 10px; color: rgba(255,255,255,0.5); transition: transform 0.2s; }
+  .section-chevron.open { transform: rotate(180deg); }
+
+  .section-slides { display: none; border: 1px solid var(--border); border-top: none; border-radius: 0 0 8px 8px; overflow: hidden; }
+  .section-slides.open { display: block; }
+
+  /* INDIVIDUAL SLIDES */
+  .slide-card {
+    background: white;
+    border-bottom: 1px solid var(--border);
+  }
+  .slide-card:last-child { border-bottom: none; }
+  .slide-card-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 18px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .slide-card-header:hover { background: var(--off-white); }
+  .slide-num {
+    width: 26px; height: 26px;
+    background: var(--light-blue);
+    color: var(--blue);
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .slide-title-text { font-size: 13px; font-weight: 500; color: var(--text); flex: 1; }
+  .slide-type-tag {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 12px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .tag-cover { background: var(--navy); color: var(--orange); }
+  .tag-insight { background: #e8f4fd; color: var(--deep-blue); }
+  .tag-data { background: #f0faf0; color: var(--green); }
+  .tag-problem { background: #fff0f0; color: var(--red); }
+  .tag-solution { background: #fff8e8; color: #b35c00; }
+  .tag-roadmap { background: #f5f0ff; color: #5a00b5; }
+
+  .slide-copy-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text-light);
+    font-size: 10px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-family: 'Poppins', sans-serif;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .slide-copy-btn:hover { border-color: var(--blue); color: var(--blue); }
+  .slide-copy-btn.copied { border-color: var(--green); color: var(--green); background: #f0faf0; }
+
+  .slide-card-body { display: none; padding: 0 18px 18px; }
+  .slide-card-body.open { display: block; }
+
+  .slide-content-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-light);
+    margin: 14px 0 6px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .slide-content-text {
+    font-size: 13px;
+    line-height: 1.75;
+    color: var(--text);
+    white-space: pre-wrap;
+  }
+
+  /* INSIGHT CALLOUT */
+  .insight-callout {
+    background: var(--light-blue);
+    border-left: 3px solid var(--blue);
+    border-radius: 4px;
+    padding: 10px 14px;
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--deep-blue);
+    line-height: 1.6;
+  }
+  .insight-callout .ic-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--blue);
+    margin-bottom: 4px;
+  }
+
+  .problem-callout {
+    background: #fff5f5;
+    border-left: 3px solid var(--red);
+    border-radius: 4px;
+    padding: 10px 14px;
+    margin-top: 10px;
+    font-size: 12px;
+    color: #6b1a1a;
+    line-height: 1.6;
+  }
+  .problem-callout .pc-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--red);
+    margin-bottom: 4px;
+  }
+
+  .solution-callout {
+    background: #fff8e8;
+    border-left: 3px solid var(--orange);
+    border-radius: 4px;
+    padding: 10px 14px;
+    margin-top: 10px;
+    font-size: 12px;
+    color: #7a4400;
+    line-height: 1.6;
+  }
+  .solution-callout .sc-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--orange);
+    margin-bottom: 4px;
+  }
+
+  /* SLIDES GUIDE */
+  .slides-guide {
+    background: var(--navy);
+    border-radius: 10px;
+    padding: 24px 28px;
+    margin-top: 24px;
+    color: white;
+  }
+  .sg-title { font-size: 14px; font-weight: 700; color: var(--orange); margin-bottom: 16px; }
+  .sg-steps { display: flex; flex-direction: column; gap: 10px; }
+  .sg-step { display: flex; gap: 12px; align-items: flex-start; }
+  .sg-num {
+    width: 22px; height: 22px;
+    background: rgba(255,165,59,0.15);
+    border: 1px solid var(--orange);
+    color: var(--orange);
+    border-radius: 50%;
+    font-size: 10px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .sg-text { font-size: 12px; color: rgba(255,255,255,0.75); line-height: 1.6; }
+  .sg-text strong { color: white; }
+
+  /* TOAST */
+  #toast {
+    position: fixed;
+    bottom: 24px; right: 24px;
+    background: var(--navy);
+    color: white;
+    padding: 11px 18px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    z-index: 9999;
+    transform: translateY(60px);
+    opacity: 0;
+    transition: all 0.3s;
+    pointer-events: none;
+    border-left: 3px solid var(--orange);
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  @media (max-width: 900px) { .app-body { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-logo">
+    <div class="fa-logo-text"><span>Field</span>Assist</div>
+    <div class="header-divider"></div>
+    <div class="header-tool">MBR / QBR Generator</div>
+  </div>
+  <div class="header-tagline">Information › Insight › <span style="color:var(--orange)">Impact</span></div>
+</div>
+
+<div class="app-body">
+
+  <!-- LEFT PANEL -->
+  <div class="left-panel">
+
+    <!-- STEP 1 -->
+    <div class="panel-block">
+      <div class="panel-block-title"><div class="step-badge">1</div> Review Details</div>
+      <div class="field">
+        <label>Client / Account Name *</label>
+        <input type="text" id="client-name" placeholder="e.g. Haldiram's Foods">
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Review Type *</label>
+          <select id="review-type">
+            <option value="MBR">MBR</option>
+            <option value="QBR">QBR</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Industry</label>
+          <input type="text" id="industry" value="CPG / FMCG">
+        </div>
+      </div>
+      <div class="field">
+        <label>Review Period *</label>
+        <input type="text" id="review-period" placeholder="e.g. October 2025 or Q3 FY25-26">
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Account Manager</label>
+          <input type="text" id="account-manager" placeholder="AM Name">
+        </div>
+        <div class="field">
+          <label>CSM</label>
+          <input type="text" id="csm-name" placeholder="Your name">
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 2 -->
+    <div class="panel-block">
+      <div class="panel-block-title"><div class="step-badge">2</div> Account Context</div>
+      <div class="field-row">
+        <div class="field">
+          <label>SKAM Score</label>
+          <input type="number" id="skam-score" placeholder="e.g. 68" min="0" max="100">
+        </div>
+        <div class="field">
+          <label>Current MRR (₹)</label>
+          <input type="number" id="current-mrr" placeholder="e.g. 85000">
+        </div>
+      </div>
+      <div class="field">
+        <label>FA Modules in Use</label>
+        <input type="text" id="modules-in-use" placeholder="e.g. SFA 2.0, DMS, Beat-O-Meter">
+      </div>
+      <div class="field">
+        <label>Open Issues / Escalations</label>
+        <textarea id="open-issues" placeholder="Known bugs, pending issues, client concerns..."></textarea>
+      </div>
+      <div class="field">
+        <label>Growth Opportunities</label>
+        <textarea id="growth-opp" placeholder="Demo done, proposal pending, modules being evaluated..." style="min-height:50px;"></textarea>
+      </div>
+      <div class="field">
+        <label>Previous Period Highlights</label>
+        <textarea id="prev-highlights" placeholder="What was committed last MBR/QBR that we're following up on..." style="min-height:50px;"></textarea>
+      </div>
+    </div>
+
+    <!-- STEP 3 -->
+    <div class="panel-block">
+      <div class="panel-block-title"><div class="step-badge">3</div> Upload Report Data</div>
+      <div class="note-box">Upload CSVs from the FieldAssist portal. Large files handled automatically — only aggregated insights are sent to Claude.</div>
+
+      <div class="upload-zone" id="zone-1" ondragover="onDrag(event,'zone-1')" ondragleave="onDragLeave('zone-1')" ondrop="onDrop(event,1)">
+        <input type="file" accept=".csv" onchange="handleFile(event,1)">
+        <div class="upload-icon">📦</div>
+        <div class="upload-info">
+          <div class="upload-label">Product & Category Sales</div>
+          <div class="upload-sub" id="sub-1">Product-wise & category-wise sales over period</div>
+        </div>
+      </div>
+
+      <div class="upload-zone" id="zone-2" ondragover="onDrag(event,'zone-2')" ondragleave="onDragLeave('zone-2')" ondrop="onDrop(event,2)">
+        <input type="file" accept=".csv" onchange="handleFile(event,2)">
+        <div class="upload-icon">👥</div>
+        <div class="upload-info">
+          <div class="upload-label">Order Performance</div>
+          <div class="upload-sub" id="sub-2">User, manager & geography wise order data</div>
+        </div>
+      </div>
+
+      <div class="upload-zone" id="zone-3" ondragover="onDrag(event,'zone-3')" ondragleave="onDragLeave('zone-3')" ondrop="onDrop(event,3)">
+        <input type="file" accept=".csv" onchange="handleFile(event,3)">
+        <div class="upload-icon">🏪</div>
+        <div class="upload-info">
+          <div class="upload-label">Outlet Order Status</div>
+          <div class="upload-sub" id="sub-3">Outlet-wise order status over period</div>
+        </div>
+      </div>
+
+      <div class="upload-zone" id="zone-4" ondragover="onDrag(event,'zone-4')" ondragleave="onDragLeave('zone-4')" ondrop="onDrop(event,4)">
+        <input type="file" accept=".csv" onchange="handleFile(event,4)">
+        <div class="upload-icon">📋</div>
+        <div class="upload-info">
+          <div class="upload-label">Attendance & Efficiency</div>
+          <div class="upload-sub" id="sub-4">Working days, productivity, distribution metrics</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- GENERATE -->
+    <button class="generate-btn" id="gen-btn" onclick="generate()">
+      <div class="spinner"></div>
+      <span>Generate Review Deck</span>
+    </button>
+
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel" id="right-panel">
+
+    <!-- EMPTY STATE -->
+    <div class="empty-state" id="empty-state">
+      <div class="empty-logo">📊</div>
+      <div class="empty-title">FieldAssist MBR / QBR Generator</div>
+      <div class="empty-sub">Fill in client details, upload portal reports, and get a consultant-grade, slide-by-slide deck ready to drop into Google Slides in under a minute.</div>
+      <div class="how-it-works">
+        <div class="how-step"><div class="hs-num">1</div>Client details + context</div>
+        <div class="how-step"><div class="hs-num">2</div>Upload FA portal CSVs</div>
+        <div class="how-step"><div class="hs-num">3</div>Claude generates deck</div>
+        <div class="how-step"><div class="hs-num">4</div>Copy to Google Slides</div>
+      </div>
+    </div>
+
+    <!-- LOADING STATE -->
+    <div class="loading-state" id="loading-state">
+      <div class="loading-logo">📊</div>
+      <div class="loading-title">Building your review deck...</div>
+      <div class="loading-steps-list">
+        <div class="ls-item" id="ls-1"><div class="ls-dot"></div>Parsing & aggregating report data</div>
+        <div class="ls-item" id="ls-2"><div class="ls-dot"></div>Identifying trends, gaps & anomalies</div>
+        <div class="ls-item" id="ls-3"><div class="ls-dot"></div>Mapping problems to root causes</div>
+        <div class="ls-item" id="ls-4"><div class="ls-dot"></div>Writing consultant-grade narrative</div>
+        <div class="ls-item" id="ls-5"><div class="ls-dot"></div>Generating slide-by-slide deck</div>
+      </div>
+    </div>
+
+    <!-- OUTPUT STATE -->
+    <div class="output-state" id="output-state">
+      <!-- Cover -->
+      <div class="deck-cover">
+        <div class="deck-cover-left">
+          <div class="deck-type-label" id="out-type">MBR</div>
+          <div class="deck-client" id="out-client">—</div>
+          <div class="deck-period" id="out-period">—</div>
+        </div>
+        <div class="deck-cover-right">
+          <div class="deck-actions">
+            <button class="btn-regenerate" onclick="generate()">↻ Regenerate</button>
+            <button class="btn-copy-all" onclick="copyAll()">Copy All Slides</button>
+            <button class="btn-copy-all" onclick="downloadDeck()" style="background:var(--blue);margin-left:4px;">⬇ Download .txt</button>
+            <button class="btn-copy-all" id="pptx-btn" onclick="downloadPPTX()" style="background:var(--orange);color:var(--navy);margin-left:4px;">📊 Download PPTX</button>
+          </div>
+          <div class="fa-tagline-small">Information › Insight › <span>Impact</span></div>
+        </div>
+      </div>
+
+      <!-- Slide count -->
+      <div class="slide-count-bar">
+        <strong id="out-slide-count">—</strong> slides generated
+        <div class="scb-divider"></div>
+        <span>Click any section to expand · Copy individual slides or all at once</span>
+      </div>
+
+      <!-- Sections container -->
+      <div id="sections-container"></div>
+
+      <!-- Google Slides guide -->
+      <div class="slides-guide">
+        <div class="sg-title">→ How to put this into Google Slides</div>
+        <div class="sg-steps">
+          <div class="sg-step"><div class="sg-num">1</div><div class="sg-text"><strong>Open your FieldAssist QBR template</strong> — dark navy cover, white content slides, FA logo in header, orange accents for highlights.</div></div>
+          <div class="sg-step"><div class="sg-num">2</div><div class="sg-text"><strong>Copy All Slides</strong> above, then paste into a doc. Or copy section by section and paste into the matching slides.</div></div>
+          <div class="sg-step"><div class="sg-num">3</div><div class="sg-text"><strong>One idea per slide</strong> — if a slide content has multiple points, split them. The deck is designed for clean, visual layouts. Never crowd a slide.</div></div>
+          <div class="sg-step"><div class="sg-num">4</div><div class="sg-text"><strong>Personalise 2–3 data points</strong> per section with your direct client knowledge — verbal commitments, relationship context, things not in the data.</div></div>
+          <div class="sg-step"><div class="sg-num">5</div><div class="sg-text"><strong>Review the Roadmap slide</strong> carefully before sharing — confirm action owners, dates, and FA product recommendations are accurate.</div></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ── CONFIG ──
+// This is your Google Apps Script deployment URL — the proxy that calls Claude server-side.
+// No API key is stored here. The key lives securely in your Apps Script.
+const PROXY_URL = 'https://script.google.com/macros/s/AKfycby6dGWJRVBifytPPLJfAAAb77f3xehN5Ps0a1sk6xwxARapncXxUuJQAiAXc5IUuyzP/exec';
+
+const REPORT_NAMES = {
+  1: 'Product & Category Sales Analysis',
+  2: 'User / Manager / Geography Order Performance',
+  3: 'Outlet-wise Order Status',
+  4: 'Attendance & Efficiency Parameters'
+};
+
+const reportData = { 1: null, 2: null, 3: null, 4: null };
+
+// ── FILE HANDLING ──
+function handleFile(e, n) { const f = e.target.files[0]; if (f) parseCSV(f, n); }
+function onDrag(e, id) { e.preventDefault(); document.getElementById(id).classList.add('drag'); }
+function onDragLeave(id) { document.getElementById(id).classList.remove('drag'); }
+function onDrop(e, n) {
+  e.preventDefault();
+  onDragLeave('zone-' + n);
+  const f = e.dataTransfer.files[0];
+  if (f) parseCSV(f, n);
+}
+
+function parseCSV(file, n) {
+  Papa.parse(file, {
+    header: true,
+    skipEmptyLines: true,
+    complete: function(r) {
+      const data = r.data;
+      reportData[n] = summarise(data, n, file.name);
+      const zone = document.getElementById('zone-' + n);
+      zone.classList.add('uploaded');
+      document.getElementById('sub-' + n).textContent = '✓ ' + file.name + ' — ' + data.length.toLocaleString() + ' rows';
+      document.getElementById('sub-' + n).classList.add('done');
+      toast('Report ' + n + ' loaded — ' + data.length.toLocaleString() + ' rows');
+    }
+  });
+}
+
+function summarise(rows, n, filename) {
+  if (!rows || !rows.length) return { filename, rows: 0, headers: [], numericStats: {}, catStats: {}, reportType: REPORT_NAMES[n] };
+  const headers = Object.keys(rows[0]);
+  const numH = headers.filter(h => {
+    const s = rows.slice(0, 20).map(r => parseFloat(String(r[h]).replace(/,/g, '')));
+    return s.filter(v => !isNaN(v)).length > 10;
+  });
+  const stats = {};
+  numH.forEach(h => {
+    const vals = rows.map(r => parseFloat(String(r[h]).replace(/,/g, ''))).filter(v => !isNaN(v));
+    if (!vals.length) return;
+    const sum = vals.reduce((a, b) => a + b, 0);
+    stats[h] = { sum: Math.round(sum), avg: Math.round(sum / vals.length * 100) / 100, min: Math.min(...vals), max: Math.max(...vals), count: vals.length };
+  });
+  const catH = headers.filter(h => !numH.includes(h)).slice(0, 8);
+  const catStats = {};
+  catH.forEach(h => {
+    const c = {};
+    rows.forEach(r => { const v = String(r[h] || '').trim(); if (v) c[v] = (c[v] || 0) + 1; });
+    const s = Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    if (s.length) catStats[h] = s;
+  });
+  const sample = rows.slice(0, 3).map(r => { const t = {}; headers.slice(0, 12).forEach(h => t[h] = r[h]); return t; });
+  return { filename, rows: rows.length, headers: headers.slice(0, 20), numericStats: stats, catStats, sample, reportType: REPORT_NAMES[n] };
+}
+
+// ── PROMPT BUILDER ──
+function buildSystemPrompt() {
+  const type = document.getElementById('review-type').value;
+  return `You are a Senior Customer Success Consultant at FieldAssist — a B2B SaaS RTM platform for CPG/FMCG companies in India. You are preparing a ${type} for a client meeting with the client's leadership team.
+
+Your mandate: Act as a trusted business advisor and RTM expert. Not a data reporter.
+
+VOICE & TONE:
+- Confident, direct, commercially aware
+- Evidence-first: lead with the number, then the implication
+- Use "we" and "your team" to signal partnership
+- Name specific reps, zones, or SKUs from the data when available
+- Every problem must have: What We Found → Business Impact → Root Cause → FieldAssist Solution
+
+CRITICAL OUTPUT RULE: Your entire response must be a single valid JSON object. Start your response with { and end with }. No introduction, no explanation, no markdown fences, no text of any kind before or after the JSON. If you add any text outside the JSON, the system will break. Structure:
+{
+  "sections": [
+    {
+      "letter": "A",
+      "title": "Section Title",
+      "slides": [
+        {
+          "slide_number": 1,
+          "title": "Slide headline — specific and insight-led",
+          "type": "cover|insight|data|problem|solution|roadmap",
+          "headline": "The one bold statement this slide makes",
+          "body": "Main content — specific, factual, 3-5 sentences max",
+          "insight": "The so-what — business implication (optional, for insight/data slides)",
+          "problem": "Root cause analysis (for problem slides only)",
+          "fa_solution": "Specific FieldAssist product or feature recommendation (for problem/solution slides)",
+          "benchmark": "Industry benchmark comparison if relevant (optional)",
+          "stats": ["Stat 1 label: value", "Stat 2 label: value"]
+        }
+      ]
+    }
+  ]
+}
+
+MANDATORY SLIDE STRUCTURE for ${type} — exactly 4 sections, exactly 8 slides total:
+Section A (letter "A", title "The Baseline") — 2 slides: field force overview + productivity snapshot
+Section B (letter "B", title "The Numbers") — 2 slides: revenue impact + compliance metrics  
+Section C (letter "C", title "Execution Gaps") — 2 slides: top 2 problems with root cause and FA solution each
+Section D (letter "D", title "The Path Forward") — 2 slides: phased roadmap + FA commitments
+
+Every slide headline must be specific and insight-led — never generic.
+Reference FieldAssist products by name where relevant: SFA 2.0, DMS, Analytics Studio, Pulse AI, FA One.
+Include one industry benchmark per problem slide.
+
+CRITICAL: Output ONLY the JSON. First character {. Last character }. No other text whatsoever.`;
+}
+
+function buildUserPrompt() {
+  const g = id => document.getElementById(id).value.trim();
+  const type = g('review-type'), client = g('client-name'), period = g('review-period');
+  const industry = g('industry'), am = g('account-manager'), csm = g('csm-name');
+  const skam = g('skam-score'), mrr = g('current-mrr'), modules = g('modules-in-use');
+  const issues = g('open-issues'), growth = g('growth-opp'), prev = g('prev-highlights');
+
+  let p = `Generate a ${type} slide deck for:\n\nCLIENT: ${client}\nINDUSTRY: ${industry}\nPERIOD: ${period}\n`;
+  if (am) p += `AM: ${am}\n`;
+  if (csm) p += `CSM: ${csm}\n`;
+  if (skam) p += `SKAM Score: ${skam}/100\n`;
+  if (mrr) p += `Current MRR: ₹${Number(mrr).toLocaleString('en-IN')}\n`;
+  if (modules) p += `FA Modules Active: ${modules}\n`;
+  if (issues) p += `\nOPEN ISSUES:\n${issues}\n`;
+  if (growth) p += `\nGROWTH PIPELINE:\n${growth}\n`;
+  if (prev) p += `\nPREVIOUS PERIOD COMMITMENTS:\n${prev}\n`;
+
+  p += `\n--- DATA FROM FIELDASSIST PORTAL ---\n`;
+  Object.values(reportData).filter(Boolean).forEach(d => {
+    p += `\nREPORT: ${d.reportType} | File: ${d.filename} | Rows: ${d.rows}\n`;
+    p += `Columns: ${d.headers.join(', ')}\n`;
+    if (Object.keys(d.numericStats).length) {
+      p += `Numeric totals:\n`;
+      Object.entries(d.numericStats).slice(0, 12).forEach(([col, s]) => {
+        p += `  ${col}: Total=${s.sum.toLocaleString()}, Avg=${s.avg}, Min=${s.min}, Max=${s.max}\n`;
+      });
+    }
+    if (Object.keys(d.catStats).length) {
+      p += `Top categories:\n`;
+      Object.entries(d.catStats).slice(0, 6).forEach(([col, vals]) => {
+        p += `  ${col}: ${vals.slice(0, 8).map(([v, c]) => `${v}(${c})`).join(', ')}\n`;
+      });
+    }
+    if (d.sample && d.sample.length) {
+      p += `Sample: ${JSON.stringify(d.sample.slice(0, 2))}\n`;
+    }
+  });
+
+  p += `\nBe specific with numbers from the data. Name specific people, zones, or SKUs where available. Each execution gap slide must clearly state What We Found → Business Impact → FA Solution.`;
+  return p;
+}
+
+// ── GENERATE ──
+async function generate() {
+  const client = document.getElementById('client-name').value.trim();
+  const period = document.getElementById('review-period').value.trim();
+  if (!client) { toast('Please enter client name'); return; }
+  if (!period) { toast('Please enter review period'); return; }
+  if (!Object.values(reportData).some(Boolean)) { toast('Please upload at least one report'); return; }
+
+  // Show loading
+  show('loading-state'); hide('empty-state'); hide('output-state');
+  const btn = document.getElementById('gen-btn');
+  btn.disabled = true; btn.classList.add('loading');
+
+  // Animate steps
+  const steps = ['ls-1','ls-2','ls-3','ls-4','ls-5'];
+  let idx = 0;
+  const stepTimer = setInterval(() => {
+    if (idx > 0) { const prev = document.getElementById(steps[idx-1]); prev.classList.remove('active'); prev.classList.add('done'); }
+    if (idx < steps.length) document.getElementById(steps[idx]).classList.add('active');
+    idx++;
+  }, 2000);
+
+  try {
+    const res = await fetch(PROXY_URL, {
+      method: 'POST',
+
+      body: JSON.stringify({
+        proxy_type: 'mbr_generator',
+        system_prompt: buildSystemPrompt(),
+        user_prompt: buildUserPrompt()
+      })
+    });
+
+    const json = await res.json();
+    clearInterval(stepTimer);
+    steps.forEach(id => { document.getElementById(id).classList.remove('active'); document.getElementById(id).classList.add('done'); });
+
+    if (!json.success) throw new Error((json.error || 'Generation failed') + (json.detail ? ' — Detail: ' + json.detail : ''));
+
+    let parsed = null;
+    const rawText = json.text || '';
+    try {
+      let clean = rawText.replace(/```json|```/g, '').trim();
+      const s = clean.indexOf('{'), e2 = clean.lastIndexOf('}');
+      if (s !== -1 && e2 !== -1) parsed = JSON.parse(clean.substring(s, e2 + 1));
+    } catch(e1) {
+      try {
+        const m = rawText.match(/\{[\s\S]*\}/);
+        if (m) parsed = JSON.parse(m[0]);
+      } catch(e3) {}
+    }
+    if (!parsed) {
+      hide('loading-state'); hide('empty-state'); show('output-state');
+      document.getElementById('out-client').textContent = client;
+      document.getElementById('out-period').textContent = period;
+      document.getElementById('out-type').textContent = document.getElementById('review-type').value;
+      document.getElementById('out-slide-count').textContent = 'text';
+      const safe = rawText.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      document.getElementById('sections-container').innerHTML = '<div class="section-block"><div class="section-header" style="cursor:default;"><div class="section-letter">A</div><div class="section-name">Generated Review</div></div><div class="section-slides open"><div class="slide-card"><div class="slide-card-body open" style="padding:20px;"><pre style="white-space:pre-wrap;font-family:Poppins,sans-serif;font-size:13px;line-height:1.7;">' + safe + '</pre></div></div></div></div>';
+      document.getElementById('right-panel').scrollTo({top:0,behavior:'smooth'});
+      toast('Review generated');
+    } else {
+      window._lastParsed = parsed;
+    renderOutput(parsed, client, period);
+    }
+
+  } catch (err) {
+    clearInterval(stepTimer);
+    toast('Error: ' + err.message);
+    show('empty-state'); hide('loading-state'); hide('output-state');
+  }
+
+  btn.disabled = false; btn.classList.remove('loading');
+}
+
+
+// ── RENDER OUTPUT ──
+const SECTION_LETTERS = { A: '🔵', B: '📊', C: '⚠️', D: '🚀' };
+let allSlideData = [];
+
+function renderOutput(data, client, period) {
+  hide('loading-state'); hide('empty-state');
+  show('output-state');
+
+  const type = document.getElementById('review-type').value;
+  document.getElementById('out-client').textContent = client;
+  document.getElementById('out-period').textContent = period;
+  document.getElementById('out-type').textContent = type;
+
+  const container = document.getElementById('sections-container');
+  container.innerHTML = '';
+  allSlideData = [];
+
+  let totalSlides = 0;
+  const sections = data.sections || [];
+
+  sections.forEach((section, sIdx) => {
+    const slides = section.slides || [];
+    totalSlides += slides.length;
+
+    // Store for copy all
+    slides.forEach(s => allSlideData.push({ section: section.title, ...s }));
+
+    const block = document.createElement('div');
+    block.className = 'section-block';
+
+    const headerHtml = `
+      <div class="section-header" onclick="toggleSection('sec-${sIdx}', 'chev-${sIdx}')">
+        <div class="section-letter">${section.letter || String.fromCharCode(65+sIdx)}</div>
+        <div class="section-name">${section.title}</div>
+        <div class="section-slide-count">${slides.length} slide${slides.length!==1?'s':''}</div>
+        <div class="section-chevron open" id="chev-${sIdx}">▼</div>
+      </div>`;
+
+    const slidesHtml = slides.map((slide, slideIdx) => {
+      const globalIdx = allSlideData.length - slides.length + slideIdx;
+      const tagClass = getTagClass(slide.type);
+      const tagLabel = getTagLabel(slide.type);
+      return `
+        <div class="slide-card">
+          <div class="slide-card-header" onclick="toggleSlide('slide-body-${sIdx}-${slideIdx}')">
+            <div class="slide-num">${slide.slide_number || (slideIdx+1)}</div>
+            <div class="slide-title-text">${slide.title || slide.headline || 'Slide ' + (slideIdx+1)}</div>
+            <span class="slide-type-tag ${tagClass}">${tagLabel}</span>
+            <button class="slide-copy-btn" id="scb-${sIdx}-${slideIdx}" onclick="event.stopPropagation();copySlide(${sIdx},${slideIdx},'scb-${sIdx}-${slideIdx}')">Copy</button>
+          </div>
+          <div class="slide-card-body" id="slide-body-${sIdx}-${slideIdx}">
+            ${slide.headline ? `<div class="slide-content-label">Headline</div><div class="slide-content-text" style="font-weight:600;font-size:14px;color:var(--navy);">${slide.headline}</div>` : ''}
+            ${slide.stats && slide.stats.length ? `<div class="slide-content-label">Key Stats</div><div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:4px;">${slide.stats.map(s=>`<div style="background:var(--light-blue);border-radius:6px;padding:8px 12px;font-size:12px;font-weight:600;color:var(--navy);">${s}</div>`).join('')}</div>` : ''}
+            ${slide.body ? `<div class="slide-content-label">Content</div><div class="slide-content-text">${slide.body}</div>` : ''}
+            ${slide.insight ? `<div class="insight-callout"><div class="ic-label">💡 Insight</div>${slide.insight}</div>` : ''}
+            ${slide.problem ? `<div class="problem-callout"><div class="pc-label">⚠ Root Cause</div>${slide.problem}</div>` : ''}
+            ${slide.benchmark ? `<div class="insight-callout" style="margin-top:8px;"><div class="ic-label">📊 Industry Benchmark</div>${slide.benchmark}</div>` : ''}
+            ${slide.fa_solution ? `<div class="solution-callout"><div class="sc-label">✦ FieldAssist Solution</div>${slide.fa_solution}</div>` : ''}
+          </div>
+        </div>`;
+    }).join('');
+
+    block.innerHTML = headerHtml + `<div class="section-slides open" id="sec-${sIdx}">${slidesHtml}</div>`;
+    container.appendChild(block);
+  });
+
+  document.getElementById('out-slide-count').textContent = totalSlides;
+  document.getElementById('right-panel').scrollTo({ top: 0, behavior: 'smooth' });
+  toast('Deck generated — ' + totalSlides + ' slides ready');
+}
+
+function getTagClass(type) {
+  const map = { cover:'tag-cover', insight:'tag-insight', data:'tag-data', problem:'tag-problem', solution:'tag-solution', roadmap:'tag-roadmap' };
+  return map[type] || 'tag-insight';
+}
+function getTagLabel(type) {
+  const map = { cover:'Cover', insight:'Insight', data:'Data', problem:'Problem', solution:'Solution', roadmap:'Roadmap' };
+  return map[type] || 'Slide';
+}
+
+function toggleSection(id, chevId) {
+  document.getElementById(id).classList.toggle('open');
+  document.getElementById(chevId).classList.toggle('open');
+}
+function toggleSlide(id) {
+  const el = document.getElementById(id);
+  el.classList.toggle('open');
+}
+
+// ── COPY ──
+function copySlide(sIdx, slideIdx, btnId) {
+  const container = document.getElementById('sections-container');
+  const sections = container.querySelectorAll('.section-block');
+  if (!sections[sIdx]) return;
+  const slides = sections[sIdx].querySelectorAll('.slide-card');
+  if (!slides[slideIdx]) return;
+  const body = slides[slideIdx].querySelector('.slide-card-body');
+  const text = body ? (body.innerText || body.textContent) : '';
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById(btnId);
+    btn.textContent = '✓ Copied'; btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+function downloadDeck() {
+  const client = document.getElementById("out-client").textContent;
+  const period = document.getElementById("out-period").textContent;
+  const type = document.getElementById("out-type").textContent;
+  let text = type + " — " + client + "\n" + period + "\nGenerated by FieldAssist CS Command Centre\n" + "=".repeat(60) + "\n\n";
+  const container = document.getElementById("sections-container");
+  container.querySelectorAll(".section-block").forEach(section => {
+    const sectionTitle = section.querySelector(".section-name").textContent;
+    text += "SECTION: " + sectionTitle + "\n" + "-".repeat(40) + "\n";
+    section.querySelectorAll(".slide-card").forEach(slide => {
+      const title = slide.querySelector(".slide-title-text").textContent;
+      const body = slide.querySelector(".slide-card-body");
+      text += "\nSlide: " + title + "\n" + (body ? body.innerText : "") + "\n";
+    });
+    text += "\n";
+  });
+  const blob = new Blob([text], { type: "text/plain" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = type + "_" + client.replace(/\s+/g,"_") + "_" + period.replace(/\s+/g,"_") + ".txt";
+  a.click();
+  URL.revokeObjectURL(url);
+  toast("Downloaded — open in any text editor or Google Docs");
+}
+
+function copyAll() {
+  const client = document.getElementById('out-client').textContent;
+  const period = document.getElementById('out-period').textContent;
+  const type = document.getElementById('out-type').textContent;
+  let text = `${type} — ${client}\n${period}\nGenerated by FieldAssist CS Command Centre\n${'='.repeat(60)}\n\n`;
+
+  const container = document.getElementById('sections-container');
+  container.querySelectorAll('.section-block').forEach(section => {
+    const sectionTitle = section.querySelector('.section-name').textContent;
+    text += `SECTION: ${sectionTitle}\n${'-'.repeat(40)}\n`;
+    section.querySelectorAll('.slide-card').forEach(slide => {
+      const title = slide.querySelector('.slide-title-text').textContent;
+      const body = slide.querySelector('.slide-card-body');
+      text += `\nSlide: ${title}\n${body ? body.innerText : ''}\n`;
+    });
+    text += '\n';
+  });
+
+  navigator.clipboard.writeText(text).then(() => toast('All ' + document.getElementById('out-slide-count').textContent + ' slides copied'));
+}
+
+
+// ── GENERATE & DOWNLOAD PPTX ──
+async function downloadPPTX() {
+  if (!window._lastParsed) { toast('Generate a deck first'); return; }
+  const btn = document.getElementById('pptx-btn');
+  btn.textContent = '⏳ Building PPTX...'; btn.disabled = true;
+
+  try {
+    const data = window._lastParsed;
+    const client = document.getElementById('out-client').textContent;
+    const period = document.getElementById('out-period').textContent;
+    const type = document.getElementById('out-type').textContent;
+    const csm = document.getElementById('csm-name').value || 'FieldAssist CS';
+
+    const NAVY   = '082255';
+    const BLUE   = '1797ce';
+    const ORANGE = 'ffa53b';
+    const WHITE  = 'FFFFFF';
+    const LGRAY  = 'F0F4F8';
+    const DKTEXT = '1A1A2E';
+    const MIDTEXT= '4A5568';
+
+    const pptx = new PptxGenJS();
+    pptx.layout = 'LAYOUT_16x9';
+    pptx.title = type + ' — ' + client;
+    pptx.author = csm;
+
+    // ── Helper: split text into bullet array (max N bullets) ──
+    const toBullets = (text, maxBullets) => {
+      if (!text) return [];
+      // Split on sentence endings or newlines
+      let sentences = text.split(/(?<=[.!?])\s+|\n+/).map(s => s.trim()).filter(s => s.length > 10);
+      if (sentences.length === 0) sentences = [text];
+      return sentences.slice(0, maxBullets || 4);
+    };
+
+    // ── Helper: truncate text ──
+    const trunc = (text, max) => {
+      if (!text) return '';
+      return text.length > max ? text.substring(0, max - 3) + '...' : text;
+    };
+
+    // ── Helper: FA header bar ──
+    const addHeader = (slide) => {
+      slide.addShape(pptx.shapes.RECTANGLE, { x:0, y:0, w:10, h:0.4, fill:{color:NAVY}, line:{color:NAVY} });
+      slide.addText([
+        { text:'Field', options:{ bold:true, color:WHITE, fontSize:12 } },
+        { text:'Assist', options:{ bold:false, color:'7EC8E3', fontSize:12 } }
+      ], { x:0.3, y:0.04, w:2, h:0.32, fontFace:'Calibri', margin:0 });
+      slide.addText('Information \u203a Insight \u203a Impact', {
+        x:6.8, y:0.07, w:3, h:0.26, fontSize:8, fontFace:'Calibri',
+        color:ORANGE, align:'right', margin:0
+      });
+    };
+
+    // ── Helper: footer bar ──
+    const addFooter = (slide, label) => {
+      slide.addShape(pptx.shapes.RECTANGLE, { x:0, y:5.33, w:10, h:0.3, fill:{color:NAVY}, line:{color:NAVY} });
+      slide.addText(label || '', { x:0.3, y:5.35, w:5.5, h:0.22, fontSize:7.5, fontFace:'Calibri', color:'8BAABF', margin:0 });
+      slide.addText('www.fieldassist.com', { x:7.5, y:5.35, w:2.3, h:0.22, fontSize:7.5, fontFace:'Calibri', color:'8BAABF', align:'right', margin:0 });
+    };
+
+    // ── Helper: stat box ──
+    const addStatBox = (slide, x, y, w, value, label) => {
+      slide.addShape(pptx.shapes.RECTANGLE, { x, y, w, h:0.85,
+        fill:{color:'EBF5FB'}, line:{color:'BDE3F5', width:0.5} });
+      const valStr = String(value);
+      const valFontSize = valStr.length > 14 ? 11 : valStr.length > 9 ? 13 : 16;
+      slide.addText(valStr, { x:x+0.05, y:y+0.04, w:w-0.1, h:0.5,
+        fontSize:valFontSize, fontFace:'Calibri', bold:true, color:NAVY,
+        align:'center', valign:'middle', margin:0, wrap:true });
+      slide.addText(trunc(label, 35), { x:x+0.05, y:y+0.56, w:w-0.1, h:0.22,
+        fontSize:7, fontFace:'Calibri', color:MIDTEXT, align:'center', margin:0 });
+    };
+
+    // ── Helper: right callout box ──
+    const addCallout = (slide, y, label, text, bg, accent, icon) => {
+      const maxH = 5.2 - y;
+      if (maxH < 0.5 || !text) return y;
+      const truncText = trunc(text, 180);
+      const lines = Math.ceil(truncText.length / 42) + 1;
+      const bh = Math.min(Math.max(0.15 + lines * 0.18, 0.6), Math.min(1.3, maxH));
+      slide.addShape(pptx.shapes.RECTANGLE, { x:6.35, y, w:3.4, h:bh,
+        fill:{color:bg}, line:{color:accent, width:0.6} });
+      slide.addShape(pptx.shapes.RECTANGLE, { x:6.35, y, w:0.06, h:bh,
+        fill:{color:accent}, line:{color:accent} });
+      slide.addText(icon + ' ' + label, { x:6.47, y:y+0.04, w:3.15, h:0.18,
+        fontSize:7, fontFace:'Calibri', bold:true, color:accent, charSpacing:1, margin:0 });
+      slide.addText(truncText, { x:6.47, y:y+0.22, w:3.15, h:bh-0.26,
+        fontSize:9, fontFace:'Calibri', color:DKTEXT, valign:'top', margin:2, wrap:true });
+      return y + bh + 0.1;
+    };
+
+    // ══════════════════════════════════════════
+    // COVER SLIDE
+    // ══════════════════════════════════════════
+    const cover = pptx.addSlide();
+    cover.background = { color: NAVY };
+    cover.addShape(pptx.shapes.OVAL, { x:6.8, y:-1.2, w:5, h:5, fill:{color:'0C2E6E'}, line:{color:'0C2E6E'} });
+    cover.addShape(pptx.shapes.OVAL, { x:7.8, y:-0.3, w:3.2, h:3.2, fill:{color:'0A2560'}, line:{color:'0A2560'} });
+    cover.addText([
+      { text:'Field', options:{ bold:true, color:WHITE, fontSize:20 } },
+      { text:'Assist', options:{ bold:false, color:'7EC8E3', fontSize:20 } }
+    ], { x:0.6, y:0.45, w:3.5, h:0.5, fontFace:'Calibri', margin:0 });
+    cover.addShape(pptx.shapes.RECTANGLE, { x:0.6, y:1.25, w:1.1, h:0.3, fill:{color:ORANGE}, line:{color:ORANGE} });
+    cover.addText(type, { x:0.6, y:1.25, w:1.1, h:0.3, fontSize:11, fontFace:'Calibri', bold:true, color:NAVY, align:'center', margin:0 });
+    cover.addText(client, { x:0.6, y:1.7, w:7.5, h:1.0, fontSize:42, fontFace:'Calibri', bold:true, color:WHITE, margin:0 });
+    cover.addText(period, { x:0.6, y:2.8, w:6, h:0.38, fontSize:16, fontFace:'Calibri', color:'A0C4E0', margin:0 });
+    cover.addShape(pptx.shapes.LINE, { x:0.6, y:3.3, w:3.2, h:0, line:{color:ORANGE, width:1.2} });
+    cover.addText('Prepared by ' + csm + '  \u00b7  FieldAssist Customer Success  \u00b7  Confidential', {
+      x:0.6, y:3.5, w:8.5, h:0.28, fontSize:9, fontFace:'Calibri', color:'6A8BAA', margin:0 });
+    cover.addText('Information \u203a Insight \u203a Impact', {
+      x:0.6, y:5.05, w:5, h:0.28, fontSize:10, fontFace:'Calibri', color:ORANGE, margin:0 });
+
+    // ══════════════════════════════════════════
+    // AGENDA SLIDE
+    // ══════════════════════════════════════════
+    const agenda = pptx.addSlide();
+    agenda.background = { color: 'F8FAFC' };
+    addHeader(agenda);
+    agenda.addShape(pptx.shapes.RECTANGLE, { x:0, y:0.4, w:0.06, h:4.93, fill:{color:BLUE}, line:{color:BLUE} });
+    agenda.addText('What We Will Cover Today', {
+      x:0.35, y:0.55, w:9.3, h:0.55, fontSize:24, fontFace:'Calibri', bold:true, color:NAVY, margin:0 });
+    const sections = data.sections || [];
+    const agendaGap = Math.min(0.9, (4.5 / Math.max(sections.length, 1)));
+    sections.forEach((sec, i) => {
+      const yPos = 1.28 + (i * agendaGap);
+      agenda.addShape(pptx.shapes.RECTANGLE, { x:0.35, y:yPos, w:0.36, h:0.36, fill:{color:NAVY}, line:{color:NAVY} });
+      agenda.addText(sec.letter || String.fromCharCode(65+i), {
+        x:0.35, y:yPos, w:0.36, h:0.36, fontSize:14, fontFace:'Calibri', bold:true, color:ORANGE, align:'center', margin:0 });
+      agenda.addText(sec.title || '', {
+        x:0.82, y:yPos, w:8.8, h:0.22, fontSize:13, fontFace:'Calibri', bold:true, color:NAVY, margin:0 });
+      const firstSlide = sec.slides && sec.slides[0];
+      const preview = firstSlide ? trunc(firstSlide.headline || firstSlide.title || '', 90) : '';
+      if (preview) {
+        agenda.addText(preview, {
+          x:0.82, y:yPos+0.22, w:8.8, h:0.2, fontSize:9.5, fontFace:'Calibri', color:MIDTEXT, margin:0 });
+      }
+    });
+    addFooter(agenda, type + ' \u00b7 ' + client + ' \u00b7 ' + period);
+
+    // ══════════════════════════════════════════
+    // SECTIONS
+    // ══════════════════════════════════════════
+    sections.forEach((sec, sIdx) => {
+
+      // ── Section Divider ──
+      const div = pptx.addSlide();
+      div.background = { color: NAVY };
+      div.addShape(pptx.shapes.OVAL, { x:6.5, y:-1.0, w:5, h:5, fill:{color:'0C2E6E'}, line:{color:'0C2E6E'} });
+      div.addShape(pptx.shapes.RECTANGLE, { x:0.6, y:2.0, w:0.52, h:0.52, fill:{color:ORANGE}, line:{color:ORANGE} });
+      div.addText(sec.letter || String.fromCharCode(65+sIdx), {
+        x:0.6, y:2.0, w:0.52, h:0.52, fontSize:20, fontFace:'Calibri', bold:true, color:NAVY, align:'center', margin:0 });
+      div.addText('SECTION ' + (sec.letter || String.fromCharCode(65+sIdx)), {
+        x:1.25, y:2.02, w:7, h:0.28, fontSize:10, fontFace:'Calibri', color:ORANGE, charSpacing:4, margin:0 });
+      div.addText(sec.title || '', {
+        x:1.25, y:2.32, w:7.5, h:0.7, fontSize:30, fontFace:'Calibri', bold:true, color:WHITE, margin:0 });
+      addFooter(div, type + ' \u00b7 ' + client);
+
+      // ── Content Slides ──
+      const slides = sec.slides || [];
+      slides.forEach((sl) => {
+        const s = pptx.addSlide();
+        s.background = { color: WHITE };
+        addHeader(s);
+        s.addShape(pptx.shapes.RECTANGLE, { x:0, y:0.4, w:0.06, h:4.93, fill:{color:BLUE}, line:{color:BLUE} });
+
+        // Section label
+        s.addText('SECTION ' + (sec.letter || String.fromCharCode(65+sIdx)) + '  \u00b7  ' + (sec.title||'').toUpperCase(), {
+          x:0.22, y:0.46, w:9.4, h:0.2, fontSize:8, fontFace:'Calibri', color:BLUE, charSpacing:1.5, margin:0 });
+
+        // Headline — allow 2 lines
+        const headlineText = trunc(sl.headline || sl.title || '', 160);
+        const headlineLines = headlineText.length > 80 ? 2 : 1;
+        const headlineH = headlineLines === 2 ? 0.72 : 0.44;
+        s.addText(headlineText, {
+          x:0.22, y:0.68, w:9.4, h:headlineH, fontSize:17, fontFace:'Calibri',
+          bold:true, color:NAVY, margin:0, wrap:true });
+
+        // Divider
+        const divY = 0.68 + headlineH + 0.06;
+        s.addShape(pptx.shapes.LINE, { x:0.22, y:divY, w:9.4, h:0, line:{color:'E2E8F0', width:0.75} });
+
+        let contentY = divY + 0.1;
+
+        // Stats row
+        if (sl.stats && sl.stats.length > 0) {
+          const statCount = Math.min(sl.stats.length, 4);
+          const statW = (6.0 / statCount) - 0.08;
+          sl.stats.slice(0, statCount).forEach((stat, si) => {
+            const parts = String(stat).split(':');
+            const val = parts.length > 1 ? parts.slice(1).join(':').trim() : stat;
+            const lbl = parts.length > 1 ? parts[0].trim() : '';
+            addStatBox(s, 0.22 + si*(statW+0.08), contentY, statW, val, lbl);
+          });
+          contentY += 0.95;
+        }
+
+        // Body — convert to bullets
+        const bodyY = contentY;
+        const bodyW = sl.insight || sl.problem || sl.fa_solution || sl.benchmark ? 5.85 : 9.4;
+        if (sl.body) {
+          const bullets = toBullets(sl.body, 5);
+          const bulletItems = bullets.map((b, bi) => ({
+            text: trunc(b, 140),
+            options: { bullet:true, breakLine: bi < bullets.length-1, fontSize:11, fontFace:'Calibri', color:DKTEXT, paraSpaceAfter:4 }
+          }));
+          s.addText(bulletItems, { x:0.22, y:bodyY, w:bodyW, h:5.2-bodyY, valign:'top', margin:4, wrap:true });
+        }
+
+        // Right callout column
+        if (sl.insight || sl.problem || sl.fa_solution || sl.benchmark) {
+          let rightY = contentY;
+          rightY = addCallout(s, rightY, 'INSIGHT', sl.insight, 'EBF5FB', BLUE, '\u{1F4A1}');
+          rightY = addCallout(s, rightY, 'PROBLEM', sl.problem, 'FFF5F5', 'D63031', '\u26A0');
+          rightY = addCallout(s, rightY, 'FA SOLUTION', sl.fa_solution, 'FFFBF0', 'FFA53B', '\u2726');
+          rightY = addCallout(s, rightY, 'BENCHMARK', sl.benchmark, 'F0FAF0', '4BA428', '\u{1F4CA}');
+        }
+
+        addFooter(s, type + ' \u00b7 ' + client + ' \u00b7 ' + period);
+      });
+    });
+
+    // ══════════════════════════════════════════
+    // CLOSING SLIDE
+    // ══════════════════════════════════════════
+    const closing = pptx.addSlide();
+    closing.background = { color: NAVY };
+    closing.addShape(pptx.shapes.OVAL, { x:6.5, y:-0.8, w:4.5, h:4.5, fill:{color:'0C2E6E'}, line:{color:'0C2E6E'} });
+    closing.addText([
+      { text:'Field', options:{ bold:true, color:WHITE, fontSize:28 } },
+      { text:'Assist', options:{ bold:false, color:'7EC8E3', fontSize:28 } }
+    ], { x:0.6, y:1.7, w:4, h:0.65, fontFace:'Calibri', margin:0 });
+    closing.addText('Information  \u203a  Insight  \u203a  Impact', {
+      x:0.6, y:2.5, w:6, h:0.38, fontSize:14, fontFace:'Calibri', color:ORANGE, margin:0 });
+    closing.addShape(pptx.shapes.LINE, { x:0.6, y:3.05, w:3.5, h:0, line:{color:ORANGE, width:1} });
+    closing.addText('www.fieldassist.com', {
+      x:0.6, y:3.2, w:4, h:0.3, fontSize:11, fontFace:'Calibri', color:'6A8BAA', margin:0 });
+
+    const filename = type + '_' + client.replace(/\s+/g,'_') + '_' + period.replace(/[\s\/]+/g,'_') + '.pptx';
+    await pptx.writeFile({ fileName: filename });
+    toast('PPTX downloaded — ' + filename);
+
+  } catch(err) {
+    toast('PPTX error: ' + err.message);
+    console.error(err);
+  }
+
+  btn.textContent = '\u{1F4CA} Download PPTX'; btn.disabled = false;
+}
+
+// ── UTILS ──
+function show(id) { const el = document.getElementById(id); el.style.display = el.classList.contains('loading-state') ? 'flex' : 'block'; }
+function hide(id) { document.getElementById(id).style.display = 'none'; }
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>
